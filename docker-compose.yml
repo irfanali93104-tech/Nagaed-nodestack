@@ -1,0 +1,75 @@
+version: '3.8'
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: nodestack-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass123
+      MYSQL_DATABASE: nodestack
+      MYSQL_USER: nodestack
+      MYSQL_PASSWORD: nodestack123
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - nodestack-network
+
+  backend:
+    build: ./backend
+    container_name: nodestack-backend
+    ports:
+      - "3000:3000"
+    env_file:
+      - ./backend/.env
+    environment:
+      DB_HOST: mysql
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - nodestack-network
+
+  fastapi:
+    build: ./fastapi
+    container_name: nodestack-fastapi
+    ports:
+      - "8000:8000"
+    env_file:
+      - ./fastapi/.env
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - nodestack-network
+
+  frontend:
+    build: ./frontend
+    container_name: nodestack-frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+      - fastapi
+    networks:
+      - nodestack-network
+
+volumes:
+  mysql_data:
+
+networks:
+  nodestack-network:
+    driver: bridge
